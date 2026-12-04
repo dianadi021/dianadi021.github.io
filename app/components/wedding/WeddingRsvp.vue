@@ -1,19 +1,12 @@
 <script setup lang="ts">
-import { z } from 'zod'
 import type { RsvpAttendanceStatus, RsvpEntryRecord } from '~/types/wedding'
+import { computeDeterministicRsvpId, generateRsvpKey, rsvpSchema } from '~/utils/wedding'
 
 const props = defineProps<{
   initialGuestName: string
 }>()
 
 const { $swal } = useNuxtApp()
-
-const rsvpSchema = z.object({
-  guestName: z.string().min(2, 'Nama minimal 2 karakter'),
-  attendance: z.enum(['ATTENDING', 'NOT_ATTENDING', 'UNCERTAIN']),
-  totalGuests: z.coerce.number().min(1, 'Jumlah tamu minimal 1').max(5, 'Jumlah tamu maksimal 5'),
-  message: z.string().min(3, 'Ucapan minimal 3 karakter').max(500, 'Ucapan maksimal 500 karakter')
-})
 
 const formData = reactive({
   guestName: props.initialGuestName || '',
@@ -53,9 +46,6 @@ const defaultEntries: RsvpEntryRecord[] = [
 
 const guestbookEntries = useLocalStorage<RsvpEntryRecord[]>('wedding_guestbook_entries', defaultEntries)
 
-const generateRsvpKey = (name: string, msg: string) =>
-  `rsvp_${name.trim().toLowerCase().replace(/\s+/g, '_')}_${msg.trim().toLowerCase().replace(/\s+/g, '_')}`
-
 const handleSubmit = () => {
   formErrors.value = {}
   const parseResult = rsvpSchema.safeParse(formData)
@@ -91,13 +81,7 @@ const handleSubmit = () => {
 
   isSubmitting.value = true
 
-  // Deterministic ID hash
-  let hash = 0
-  for (let i = 0; i < payloadKey.length; i++) {
-    hash = ((hash << 5) - hash) + payloadKey.charCodeAt(i)
-    hash |= 0
-  }
-  const deterministicId = `rsvp-${Math.abs(hash)}`
+  const deterministicId = computeDeterministicRsvpId(payloadKey)
 
   const newEntry: RsvpEntryRecord = {
     id: deterministicId,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GuestContext, CoupleProfile, WeddingEventSchedule, DigitalGiftAccount } from '~/types/wedding'
+import { parseGuestContext } from '~/utils/wedding'
 
 definePageMeta({
   layout: false
@@ -16,24 +17,15 @@ useSeoMeta({
 const route = useRoute()
 
 // Sanitasi dan parsing parameter URL (?to=Nama+Tamu) - Wedding Invariant 3
-const rawGuestParam = route.query.to
-const parsedGuestName = computed(() => {
-  if (typeof rawGuestParam === 'string' && rawGuestParam.trim() !== '') {
-    // Sanitasi sederhana mencegah injeksi karakter HTML
-    return rawGuestParam.trim().replace(/[<>"/\\&]/g, '')
-  }
-  return 'Tamu Undangan'
-})
+const guestContext = computed<GuestContext>(() =>
+  parseGuestContext({
+    to: typeof route.query.to === 'string' ? route.query.to : undefined,
+    vip: typeof route.query.vip === 'string' ? route.query.vip : undefined,
+    code: typeof route.query.code === 'string' ? route.query.code : undefined
+  })
+)
 
-const isVipGuest = computed(() => {
-  return route.query.vip === 'true' || route.query.vip === '1'
-})
-
-const guestContext = computed<GuestContext>(() => ({
-  guestName: parsedGuestName.value,
-  isVip: isVipGuest.value,
-  invitationCode: typeof route.query.code === 'string' ? route.query.code : undefined
-}))
+const parsedGuestName = computed(() => guestContext.value.guestName)
 
 const isOpened = ref(false)
 const audioTrigger = ref(false)

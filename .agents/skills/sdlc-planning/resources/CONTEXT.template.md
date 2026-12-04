@@ -45,3 +45,16 @@ Daftar aturan bisnis mutlak yang tidak boleh dilanggar dalam kondisi apa pun (te
   - `SUBMITTED` → `APPROVED` (Aktor: `<Role>`, Syarat: `<Guard Condition>`)
   - `SUBMITTED` → `REJECTED` (Aktor: `<Role>`, Syarat: `<Guard Condition>`)
 - **Transisi Terlarang:** Semua transisi di luar daftar di atas wajib ditolak secara eksplisit dengan error domain.
+
+---
+
+## 6. API Contract & Pengecualian
+- **Amplop:** mengikuti AGENTS.md §4.5 (`success, code, message, data, meta`; error: `error_code`, `errors[]`).
+- **Casing payload:** `<snake_case | camelCase>`
+- **Pengecualian amplop:** `<mis. GET /health, POST /webhooks/midtrans, download file, halaman Inertia>`
+- **Data referensi global (tanpa filter tenant):** `<mis. countries, currencies>`
+
+## 7. Waiver Aktif
+| ID | Aturan yang dilanggar | Alasan | Risiko & Mitigasi | Disetujui | Lokasi (`WAIVER:`) |
+|---|---|---|---|---|---|
+| `<W-01>` | `<§4.x>` | `<...>` | `<...>` | `<nama/tanggal>` | `<file:line>` |

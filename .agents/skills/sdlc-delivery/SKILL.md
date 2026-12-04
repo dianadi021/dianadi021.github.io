@@ -9,10 +9,10 @@ Panduan operasional untuk eksekusi penulisan kode produksi, pengujian otomatis b
 
 ---
 
-## 1. Tahap 1: Pure Development (Implementasi Modular & Transaksional)
-- **Tujuan:** Menghasilkan kode produksi yang type-safe, modular, dan bersih dari boilerplate.
+## 1. Tahap 1: Pure Development (Minimal Changes & "Don't Touch Anything")
+- **Tujuan:** Menghasilkan kode produksi yang type-safe, modular, bersih dari boilerplate, dan bebas over-engineering (Make It Simple / KISS).
 - **Langkah Kerja:**
-  1. Terapkan logika bisnis mengisi skeleton kontrak dari tahap Planning.
+  1. **Changes Needed ("Don't Touch Anything Outside Scope"):** Implementasikan logika bisnis *hanya* pada file yang telah dideklarasikan dalam daftar *Changes Needed*. Dilarang keras menyentuh, merefaktor, atau memformat ulang file/fungsi di luar batasan tugas. Jika memperluas fungsi eksisting agar *reusable*, wajib *backward-compatible* bagi *caller* lama (AGENTS.md §4.1).
   2. Terapkan prinsip *Pure-Write Transaction*: data referensi diambil di luar transaksi; di dalam transaksi hanya mutasi + *locking read* / read penentu write. Rollback dijamin via managed transaction/closure atau `try/catch` + rollback.
   3. Dilarang memanggil query DB di dalam perulangan (anti-N+1 query loop). Utamakan *bulk mutation* kecuali jika logika bisnis per-baris memang memerlukan iterasi.
   4. Terapkan penguncian aman anti-deadlock (misal: `ORDER BY id ASC FOR UPDATE` pada baris terkunci).
@@ -21,19 +21,20 @@ Panduan operasional untuk eksekusi penulisan kode produksi, pengujian otomatis b
 
 ---
 
-## 2. Tahap 2: Automated Testing & Static Verification
-- **Tujuan:** Memvalidasi fungsi secara empiris sebelum perubahan disajikan.
+## 2. Tahap 2: Automated Testing & Static Verification (Konsistensi, Error Handling, Fixed Error)
+- **Tujuan:** Memvalidasi fungsi secara empiris pada 3 pilar pengujian mandatori sebelum perubahan disajikan.
 - **Langkah Kerja:**
-  1. Jalankan automated test suite sesuai perintah di `CONTEXT.md` (unit test, integration test).
-  2. Untuk perubahan pada sisi Backend/API, jalankan verifikasi kontrak I/O, validasi `422`, anti-IDOR `403`, rollback transaksi, dan anti-N+1 sesuai [`test-backend-io`](../test-backend-io/SKILL.md).
-  3. Untuk perubahan pada sisi Client/UI (Web, Android, Desktop), jalankan verifikasi kontrak I/O, input regex, dan struktur semantik sesuai [`test-client-io`](../test-client-io/SKILL.md).
+  1. **Konsistensi:** Jalankan automated test suite sesuai perintah di `CONTEXT.md` (unit test, integration test) untuk menjamin 0 regresi dan kontrak sistem tidak pecah.
+  2. **Error Handling:**
+     - Untuk perubahan pada sisi Backend/API, jalankan verifikasi kontrak I/O, validasi `422`, anti-IDOR `403`, rollback transaksi DB saat gagal, dan anti-N+1 sesuai [`test-backend-io`](../test-backend-io/SKILL.md).
+     - Untuk perubahan pada sisi Client/UI (Web, Android, Desktop), jalankan verifikasi kontrak I/O, input regex, 4-state view (`Loading`/`Empty`/`Error`/`Success`), dan struktur semantik sesuai [`test-client-io`](../test-client-io/SKILL.md).
+  3. **Fixed Error:** Buktikan secara empiris bahwa bug/isu yang diperbaiki benar-benar teratasi (*fixed*) dengan menyajikan output perintah pengujian aktual berstatus `PASS`.
   4. Jalankan linter dan static typecheck (wajib 0 error).
-  5. Uji skenario positif (*happy path*), skenario validasi gagal, dan skenario konkurensi data.
 
 ---
 
 ## 3. Tahap 3: Self-Review Celah Universal (Backend & Client)
-Sebelum rilis/commit, jalankan self-review dengan skill `review-*` sesuai stack (`review-laravel-php`, `review-typescript-node`, `review-android-kotlin`, `review-frontend-web`), minimal mencakup:
+Sebelum rilis/commit, jalankan self-review dengan skill `review-*` sesuai stack (`review-laravel-php`, `review-typescript-node`, `review-android-kotlin`, `review-mobile-cross-platform`, `review-frontend-web`) ditambah `review-security` (selalu), `review-database-migration` (bila ada skema/migrasi), dan `devops-ci-cd` (bila menyentuh pipeline/Docker/rilis), minimal mencakup:
 1. **Concurrency & Race Conditions:** Mutasi resource bersama terlindungi lock/atomic update/constraint; klik tombol submit terkunci (`disabled`/`loading`) mencegah *double-submit*.
 2. **Database Performance & Transactions:**
    - Bebas query di dalam loop (N+1) maupun request HTTP per item di UI.
@@ -43,6 +44,11 @@ Sebelum rilis/commit, jalankan self-review dengan skill `review-*` sesuai stack 
 4. **Access Control & Isolation:** Query dibatasi user/tenant dari auth context (Anti-IDOR).
 5. **Resource Leaks:** Listener, koneksi, `AbortController`, coroutine/subscription dibersihkan saat unmount.
 6. **UI/UX Semantic Consistency (Jika menyentuh Client):** Wajib memakai reusable base components, primary action berada di slot bawah (`<footer>` / `Scaffold.bottomBar`), menangani 4 state (`Loading`, `Empty`, `Error`, `Success`), dan memiliki `isDirty` guard.
+
+---
+
+7. **Regression & Acceptance:** bug fix punya regression test; tiap Acceptance Criteria dari tahap Discovery terbukti lulus (test atau bukti manual).
+8. **Rilis aman:** migrasi backward-compatible, feature flag/rollback tersedia, tidak ada secret/log PII baru, changelog diperbarui.
 
 ---
 
@@ -63,3 +69,8 @@ Terapkan gerbang keputusan mutlak berdasarkan hasil pengujian:
 ## 5. Tahap 5: Observability & Post-Release
 - Pastikan mutasi kritis memiliki *structured logging* (`timestamp`, `user_id`, `action`, `status`).
 - Pastikan migrasi data bersifat *backward-compatible* terhadap sistem operasional.
+
+---
+
+## Lampiran: Skill Pendukung Delivery
+Keamanan → `review-security` · Migrasi → `review-database-migration` · Pipeline/rilis/rollback → `devops-ci-cd` · Mobile Flutter/RN → `review-mobile-cross-platform` · E2E Cypress → `test-client-io`. Laporan akhir mengikuti AGENTS.md §7 (Mode Profesional).
