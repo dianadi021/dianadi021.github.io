@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { computeDeterministicRsvpId, generateRsvpKey } from '~/utils/wedding'
 
 describe('Client I/O Contracts Verification (test-client-io)', () => {
   describe('Kontrak 1: Input Sanitization & Numeric Regex', () => {
@@ -73,18 +74,6 @@ describe('Client I/O Contracts Verification (test-client-io)', () => {
   })
 
   describe('Kontrak 4: Idempotensi & Deduplikasi RSVP (Wedding Invariant 4)', () => {
-    const generateRsvpKey = (name: string, msg: string) =>
-      `rsvp_${name.trim().toLowerCase().replace(/\s+/g, '_')}_${msg.trim().toLowerCase().replace(/\s+/g, '_')}`
-
-    const computeDeterministicId = (key: string) => {
-      let hash = 0
-      for (let i = 0; i < key.length; i++) {
-        hash = ((hash << 5) - hash) + key.charCodeAt(i)
-        hash |= 0
-      }
-      return `rsvp-${Math.abs(hash)}`
-    }
-
     it('menolak penambahan entri duplikat jika dikirim ulang dengan payload identik', () => {
       const existingEntries = [
         { guestName: 'Bima & Rara', message: 'Selamat menempuh hidup baru!' }
@@ -106,7 +95,7 @@ describe('Client I/O Contracts Verification (test-client-io)', () => {
       const key2 = generateRsvpKey('  Romeo  ', 'Selamat bahagia selalu!')
 
       expect(key1).toBe(key2)
-      expect(computeDeterministicId(key1)).toBe(computeDeterministicId(key2))
+      expect(computeDeterministicRsvpId(key1)).toBe(computeDeterministicRsvpId(key2))
     })
   })
 

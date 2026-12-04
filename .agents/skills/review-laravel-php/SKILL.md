@@ -32,6 +32,7 @@ description: Activate this skill when reviewing, auditing, or inspecting Laravel
 - [ ] **Thin Controller:** Validasi di `FormRequest`, logika di Service/Action, respons via API Resource / Inertia.
 - [ ] **DTO / Typed Data:** Data antar-layer memakai DTO bertipe, bukan array asosiatif bebas.
 - [ ] **Backed Enums:** Status/tipe memakai PHP Backed Enum + Eloquent cast. Dilarang magic string.
+- [ ] **Reuse-First & Clean Code (AGENTS.md §4.1):** Query/filter ber-konteks sama memakai Composable Scope / Filter DTO (tanpa *boolean flag* `$isNot`, tanpa filter in-memory pada tabel, tanpa menaruh query DB di `GeneralHelper`).
 - [ ] **Strict Types:** `declare(strict_types=1);`, typed properties, return types.
 - [ ] **Presisi Moneter:** Kolom `decimal`; kalkulasi via integer (sen) / `bcmath` / brick/money. Dilarang `float`.
 
@@ -41,7 +42,7 @@ description: Activate this skill when reviewing, auditing, or inspecting Laravel
 - [ ] **Injection:** Raw query (`whereRaw`, `DB::select`) wajib binding parameter.
 - [ ] **XSS:** Hindari `{!! !!}` untuk input user.
 - [ ] **Secrets & Upload:** Tidak ada secret di kode (gunakan `config()`/env); upload divalidasi `mimes`, `max`, disimpan di luar public root.
-- [ ] **Error Contract & Log:** Respons error API tanpa stack trace di produksi dengan format konsisten `{ success: false, code, message, errors }`; log bebas PII/token/password.
+- [ ] **Error Contract & Log:** Respons error API tanpa stack trace di produksi dengan amplop baku AGENTS.md §4.5 (`success, code, message, data, meta`; error: `error_code`, `errors[]`) termasuk 404/405/429/500 via exception handler terpusat; log bebas PII/token/password.
 
 ### E. Testing
 - [ ] Endpoint dan Service/Action yang berubah memiliki pengujian kontrak I/O (validasi `422`, anti-IDOR `403`, rollback transaksi, dan query count anti-N+1) sesuai standar [`test-backend-io`](../test-backend-io/SKILL.md).
@@ -62,3 +63,8 @@ Ringkasan: BLOCKER x · MAJOR x · MINOR x · NIT x
 - **MAJOR:** N+1, missing afterCommit, pelanggaran arsitektur.
 - **MINOR:** maintainability, naming, typing kurang.
 - **NIT:** gaya/opsional.
+
+---
+
+## 3. Referensi Lintas-Skill
+Keamanan umum → [`review-security`](../review-security/SKILL.md) · Migrasi/skema → [`review-database-migration`](../review-database-migration/SKILL.md) · Queue/Redis/Docker/CI → [`devops-ci-cd`](../devops-ci-cd/SKILL.md). Tambahan: PHPStan/Larastan level ≥ 6, `composer audit`, Horizon untuk monitoring queue, `Model::preventLazyLoading()` di non-produksi.

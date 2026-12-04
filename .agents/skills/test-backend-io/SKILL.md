@@ -26,7 +26,7 @@ Setiap endpoint API, Action, atau Service mutasi wajib diuji terhadap **5 Kontra
 | # | Dimensi Uji | Input yang Disuntikkan (Test Vector) | Output yang Wajib Terbukti (Assertion) |
 | :--- | :--- | :--- | :--- |
 | **1** | **Validation Gate & Sanitization (`422` / Session Error)** | Suntikkan payload rusak: string angka ilmiah (`"1e5"`), nilai uang negatif/float (`-100`, `10.555`), field wajib kosong, payload XSS, dan *unpermitted field* (uji mass-assignment seperti `role: "admin"`, `tenant_id: 999`). | **REST/JSON API:** HTTP `422` dengan struktur error standar. **Inertia.js Web:** Redirect `302`/`303` + `assertSessionHasErrors()`. Pada kedua mode: field ilegal ditolak/diabaikan dan **0 baris database berubah**. |
-| **2** | **Standard Response Envelope & No Data Leak** | Panggil endpoint pada skenario sukses (`200`/`201`) dan gagal (`400`/`404`/`422`/`500`). | Output JSON mematuhi kontrak amplop proyek di `CONTEXT.md` (default `{ data, meta }` & `{ success: false, code, message, errors }` atau Inertia props); **tidak membocorkan** stack trace, SQL query, `password`, `token`, atau kolom internal. |
+| **2** | **Standard Response Envelope & No Data Leak** | Panggil endpoint pada skenario sukses (`200`/`201`), list, dan gagal (`400`/`401`/`403`/`404`/`405`/`422`/`429`/`500`), termasuk route tak dikenal & exception tak tertangani. | Body mematuhi **amplop baku AGENTS.md §4.5** (lihat Lampiran A): `success`, `code` **== HTTP status**, `message`, `data`, `meta.request_id`; error punya `error_code` + `errors[]`; list punya `meta.pagination`. **Tidak membocorkan** stack trace, SQL, `password`, `token`, atau kolom internal. |
 | **3** | **Auth & Anti-IDOR Isolation (`401`/`403`/`404`)** | Login sebagai **User A (Tenant A)**, lalu kirim request `GET`/`PUT`/`DELETE` menggunakan `id` resource milik **User B (Tenant B)**, serta coba kirim request tanpa token. | Mengembalikan `401` (tanpa auth) dan `403`/`404` (lintas user/tenant); data milik User B di database **terbukti tidak berubah**. |
 | **4** | **Idempotency, Concurrency & Monetary Precision** | Kirim request mutasi ganda (atau 2 eksekusi berurutan dengan *idempotency key* / saldo terbatas) serta uji perhitungan harga/diskon/pajak. | Saldo/stok tidak menjadi negatif; mutasi duplikat ditolak atau idempoten; hasil kalkulasi moneter akurat hingga satuan terkecil (integer sen / `decimal`, bebas selisih `float`). |
 | **5** | **Transaction Rollback, After-Commit & Anti-N+1** | Paksa kegagalan (throw exception) pada langkah terakhir di dalam transaksi multi-tabel; serta uji endpoint list dengan 10+ record relasi. | Saat langkah terakhir gagal, mutasi langkah pertama **wajib ter-rollback 100%** dan **tidak ada job/email yang terkirim** (`Queue::assertNothingPushed`). Pada endpoint list, jumlah query DB tetap konstan (`assertQueryCount` / bebas N+1). |
@@ -46,7 +46,7 @@ Jika saat penulisan atau eksekusi test ditemukan kondisi di bawah ini, agen **wa
 
 ## 3. Format Laporan Standar (Backend I/O & Refactor Report)
 
-Gunakan format ini di dalam bagian **2. Kode / Eksekusi** untuk melaporkan hasil pengujian sekaligus menjadi referensi refactor bagi pengguna:
+Gunakan format ini di dalam bagian **Temuan** (AGENTS.md §7) untuk melaporkan hasil pengujian sekaligus menjadi referensi refactor bagi pengguna:
 
 ```markdown
 Status I/O: PASS | FAIL | NEEDS REFACTOR
@@ -69,3 +69,32 @@ Skor Testability: HIGH (Modular Service/Action) | MEDIUM | LOW (Fat Controller /
   // Potongan kode perbaikan yang direkomendasikan
   ```
 ```
+
+
+---
+
+## Lampiran A: Contract Test Amplop API (Wajib, semua endpoint JSON)
+**Amplop baku** (sumber: AGENTS.md §4.5):
+```json
+{ "success": true,  "code": 200, "message": "OK", "data": {}, "meta": { "request_id": "..", "timestamp": "..", "pagination": null } }
+{ "success": false, "code": 422, "message": "Validation failed", "error_code": "VALIDATION_FAILED", "errors": [{ "field": "amount", "code": "INVALID_FORMAT", "message": ".." }], "data": null, "meta": { "request_id": ".." } }
+```
+Satu helper/schema bersama (JSON Schema/Zod/`assertJsonStructure`) dipakai di **semua** test API, bukan assertion ad-hoc per endpoint:
+- [ ] `success` boolean, `code` integer **sama dengan** `response.status`, `message` string non-kosong.
+- [ ] `success=true` ⇒ `code` 2xx, `data` ada (objek/array/`null`), tanpa `errors`/`error_code`.
+- [ ] `success=false` ⇒ `code` 4xx/5xx, `error_code` UPPER_SNAKE, `errors` array, `data=null`.
+- [ ] List: `data` array + `meta.pagination` (`page, per_page, total, total_pages` atau `next_cursor`); `per_page` dibatasi max.
+- [ ] `meta.request_id` ada & sama dengan header `X-Request-Id`.
+- [ ] Error framework (404 route, 405, 401, 403, 413, 429, 500) **tetap** memakai amplop (uji lewat handler terpusat); `500` tanpa stack trace.
+- [ ] Header: `Content-Type: application/json; charset=utf-8`; `429` menyertakan `Retry-After`.
+- [ ] Pengecualian (`204`, file, health, webhook, Inertia) hanya jika terdaftar di `CONTEXT.md`/Spec Brief.
+- [ ] Kontrak publik selaras OpenAPI (`schemathesis`/`dredd`/`openapi-response-validator`) bila spesifikasi ada; perubahan breaking butuh versi baru.
+
+## Lampiran B: Standar Industri Tambahan
+- **Piramida:** unit (Service/Action, tanpa HTTP) → integration/API (DB nyata, rollback per test) → E2E sedikit. DB test memakai engine sama dengan produksi (service container Postgres/Redis/Mongo), bukan SQLite pengganti untuk fitur khusus engine.
+- **Data:** factory/builder (bukan fixture statis), tiap test mandiri & paralel-aman; waktu (`Carbon::setTestNow`/fake timers), UUID, random di-fake.
+- **MongoDB/Redis:** uji filter kepemilikan di setiap query, sanitasi operator (`{"$ne": null}` pada field login ditolak), TTL key, lock bertoken (tidak bisa dilepas pihak lain), `SCAN` bukan `KEYS`.
+- **Auth:** token kedaluwarsa/dicabut ⇒ `401`; role kurang ⇒ `403`; rate limit login ⇒ `429`.
+- **Queue/Job:** consumer idempoten (jalankan 2×, efek 1×); job membawa konteks tenant eksplisit.
+- **Bug fix = regression test** yang gagal sebelum perbaikan. Dilarang `skip`/`only`; flaky butuh tiket.
+- **CI gate:** test + coverage threshold (≥ 80% domain/service) + lint + typecheck; laporan test sebagai artefak (lihat [`devops-ci-cd`](../devops-ci-cd/SKILL.md)). Keamanan lanjut: [`review-security`](../review-security/SKILL.md).

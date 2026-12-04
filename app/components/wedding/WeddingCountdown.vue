@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CountdownTimeRemaining } from '~/types/wedding'
+import { calculateCountdown } from '~/utils/wedding'
 
 const props = defineProps<{
   targetDate: string
@@ -14,23 +15,7 @@ const remaining = ref<CountdownTimeRemaining>({
 })
 
 const calculateTime = () => {
-  const diff = new Date(props.targetDate).getTime() - Date.now()
-  if (diff <= 0) {
-    remaining.value = { days: 0, hours: 0, minutes: 0, seconds: 0, isPassed: true }
-    return
-  }
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24)
-  const minutes = Math.floor((diff / (1000 * 60)) % 60)
-  const seconds = Math.floor((diff / 1000) % 60)
-
-  remaining.value = {
-    days,
-    hours,
-    minutes,
-    seconds,
-    isPassed: false
-  }
+  remaining.value = calculateCountdown(props.targetDate, new Date())
 }
 
 let intervalId: ReturnType<typeof setInterval> | null = null

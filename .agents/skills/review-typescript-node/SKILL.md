@@ -41,6 +41,7 @@ description: Activate this skill when reviewing, auditing, or inspecting backend
 - [ ] Controller tipis → Service/Action → Model/Repository. Dilarang query DB langsung di route callback Express.
 - [ ] Dependency via IoC (Adonis `@inject()`) / constructor injection.
 - [ ] Konfigurasi via env tervalidasi (Adonis `start/env.ts`, Express: Zod env schema).
+- [ ] **Reuse-First & Clean Code (AGENTS.md §4.1):** Query/filter ber-konteks sama memakai Composable Scope / Filter DTO (tanpa *boolean flag*, tanpa filter in-memory pada tabel, tanpa menaruh query DB di `utils.js` global).
 
 ### E. Keamanan (OWASP)
 | Kontrol | AdonisJS v6 | Express |
@@ -51,7 +52,7 @@ description: Activate this skill when reviewing, auditing, or inspecting backend
 | Otorisasi | `@adonisjs/bouncer` | middleware/policy eksplisit |
 - [ ] Query dibatasi kepemilikan (user/tenant dari auth context, bukan body).
 - [ ] Dilarang string-concat SQL; gunakan binding.
-- [ ] Error response tanpa stack trace di produksi; format seragam `{ success, code, message, errors }`.
+- [ ] Error response tanpa stack trace di produksi; format seragam amplop baku AGENTS.md §4.5 (`success, code, message, data, meta`, error: `error_code`, `errors[]`).
 - [ ] Tidak ada secret di kode; upload divalidasi tipe & ukuran; tidak ada SSRF dari URL input user tanpa allowlist; log bebas PII/token.
 
 ### F. Testing
@@ -70,3 +71,11 @@ Ringkasan: BLOCKER x · MAJOR x · MINOR x · NIT x
   Perbaikan: potongan kode
 ```
 Severity: **BLOCKER** (keamanan, korupsi data, race) · **MAJOR** (N+1, floating promise, missing validation) · **MINOR** (typing, maintainability) · **NIT** (gaya).
+
+---
+
+## 3. Lampiran: MongoDB, Redis & Ops
+- **MongoDB (Mongoose/native):** filter kepemilikan di setiap `find/update/aggregate`; sanitasi operator (`$ne`, `$where`) dari input (validasi skema, `mongo-sanitize`); `lean()` untuk read-only; `limit` + indeks sesuai; transaksi multi-dokumen hanya pada replica set; cegah array tak terbatas.
+- **Redis:** key ber-namespace + TTL; lock `SET key token NX PX ttl` + release atomik (Lua) berbasis token; rate limit via atomic `INCR`/`EXPIRE`; koneksi singleton dengan error handler; cache stampede dimitigasi.
+- **Lua (Redis/OpenResty/Nginx):** script atomik, tanpa loop tak terbatas, `KEYS` dilarang, argumen via `KEYS/ARGV` (bukan string concat).
+- **Operasional:** graceful shutdown (`SIGTERM`, tutup server/DB/queue), unhandled rejection ditangani, health endpoint, log JSON + `request_id`. Keamanan: [`review-security`](../review-security/SKILL.md); skema: [`review-database-migration`](../review-database-migration/SKILL.md); pipeline: [`devops-ci-cd`](../devops-ci-cd/SKILL.md).

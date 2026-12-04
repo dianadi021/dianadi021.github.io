@@ -71,3 +71,11 @@ Ringkasan: BLOCKER x · MAJOR x · MINOR x · NIT x
   Perbaikan: potongan kode
 ```
 Severity: **BLOCKER** (XSS, secret bocor, crash, float moneter) · **MAJOR** (duplikasi komponen, input angka tanpa regex guard, primary button salah posisi, leak listener, request per item) · **MINOR** · **NIT**.
+
+---
+
+## 3. Lampiran Stack: Nuxt, Tailwind, Bootstrap
+- **Nuxt 3:** data via `useFetch`/`useAsyncData` dengan `key` stabil (hindari double fetch SSR/CSR); secret hanya di `runtimeConfig` privat (bukan `public`); komponen client-only dibungkus `<ClientOnly>`; hindari hydration mismatch (tanpa `Date.now()`/`Math.random()` di render); route rules/caching eksplisit; `server/api` wajib validasi input & otorisasi.
+- **Tailwind:** utility dikemas di komponen `Base*` / `@apply` terbatas / `tailwind-variants`; token di `theme.extend` (spacing 4/8px), bukan arbitrary value (`w-[137px]`) berulang; purge/content path benar; class dinamis tidak dirakit string (`bg-${x}`) agar tidak ter-purge.
+- **Bootstrap:** override via variabel Sass, bukan `!important`; tidak mencampur Bootstrap & Tailwind pada komponen yang sama; JS Bootstrap (modal/dropdown) tidak dipakai bersama virtual DOM tanpa wrapper (gunakan komponen `BaseModal`).
+- **Keamanan lintas-stack:** rujuk [`review-security`](../review-security/SKILL.md).
