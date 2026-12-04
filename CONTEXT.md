@@ -82,10 +82,10 @@ Audio State:
 
 ### Modul B: TOPSIS SPK Engine (`app/types/topsis.ts`)
 #### 1. Entitas Kunci
-- **`Criterion`**: `{ id?: string, name: string, weight: number, impact: 'benefit' | 'cost' }`
+- **`Criterion`**: `{ id?: string, name: string, weight: number, impact: 'benefit' | 'cost', vetoThreshold?: number | null }`
 - **`Alternative`**: `{ id?: string, name: string, values: number[] }`
-- **`RankedAlternative`**: Alternatif dengan skor kedekatan relatif (0..1), jarak Euclidean ideal positif/negatif, dan peringkat 1..N.
-- **`TopsisCalculationResult`**: Hasil komputasi, alternatif terbaik, total bobot, dan ringkasan.
+- **`RankedAlternative`**: Alternatif dengan skor kedekatan relatif (0..1), jarak Euclidean ideal positif/negatif, status `isVetoed`/`vetoReasons`, dan peringkat 1..N.
+- **`TopsisCalculationResult`**: Hasil komputasi, alternatif terbaik (non-vetoed), total bobot, dan ringkasan.
 
 #### 2. State Machine Transitions
 ```text
@@ -107,5 +107,6 @@ Audio State:
 5. **TOPSIS Invariant 1 (Strict Matrix Bounds & Cardinality)**: Minimal 1 kriteria dan minimal 2 alternatif. Total bobot kriteria wajib berangka riil positif (`totalWeight > 0`).
 6. **TOPSIS Invariant 2 (Vector Normalization & Zero-Divisor Guard)**: Setiap kolom kriteria wajib memiliki norma vektor > 0 (`norm !== 0`). Dilarang membagi dengan nol (`NaN`). Jika norma 0, status kalkulasi diturunkan menjadi `INVALID_PARAMETERS`.
 7. **TOPSIS Invariant 3 (Strict Indexing & Null Safety)**: Akses elemen matriks dua dimensi (`row[c] ?? 0`) wajib memiliki fallback safe indexing untuk mematuhi konfigurasi `strict: true`. Objek `bestAlternative` wajib di-narrowing sebelum membaca properti `.name` atau `.score`.
-8. **Lifecycle & Memory Cleanup Invariant**: Seluruh browser-level event listener (`window.addEventListener`) wajib dibersihkan secara simetris atau dibungkus menggunakan helper reaktif auto-cleanup (`useEventListener` dari `@vueuse/core`).
-9. **CI Quality Gate Invariant**: Pipeline GitHub Actions (`deploy-pages.yml`) wajib mengeksekusi perintah `pnpm run typecheck` sebelum fase packaging `pnpm generate` untuk mencegah regresi tipe lolos ke production.
+8. **TOPSIS Invariant 4 (Non-Compensatory Hard Veto Gate)**: Jika suatu kriteria menetapkan `vetoThreshold`, alternatif dengan nilai `< vetoThreshold` (untuk `benefit`) atau `> vetoThreshold` (untuk `cost`) wajib ditandai `isVetoed = true`, diurutkan di bawah seluruh kandidat layak (`!isVetoed`), dan dilarang menjadi `bestAlternative` meskipun skor kedekatan relatif mentahnya lebih tinggi.
+9. **Lifecycle & Memory Cleanup Invariant**: Seluruh browser-level event listener (`window.addEventListener`) wajib dibersihkan secara simetris atau dibungkus menggunakan helper reaktif auto-cleanup (`useEventListener` dari `@vueuse/core`).
+10. **CI Quality Gate Invariant**: Pipeline GitHub Actions (`deploy-pages.yml`) wajib mengeksekusi perintah `pnpm run typecheck` sebelum fase packaging `pnpm generate` untuk mencegah regresi tipe lolos ke production.

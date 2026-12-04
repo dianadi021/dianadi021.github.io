@@ -29,6 +29,21 @@ export function useTopsis() {
       }
     }
 
+    if (
+      criteria.some(
+        (c) => c.vetoThreshold !== undefined && c.vetoThreshold !== null && !Number.isFinite(Number(c.vetoThreshold))
+      )
+    ) {
+      return {
+        state: 'INVALID_PARAMETERS',
+        rankedAlternatives: [],
+        bestAlternative: null,
+        totalWeight,
+        summary: 'Ambang batas veto kriteria harus berupa angka valid atau dikosongkan.',
+        errorMessage: 'Ambang batas veto tidak valid.'
+      }
+    }
+
     const matrix = alternatives.map((alternative) =>
       criteria.map((_, index) => Number(alternative.values[index] ?? 0))
     )
@@ -78,45 +93,76 @@ export function useTopsis() {
       return criterion.impact === 'benefit' ? Math.min(...values) : Math.max(...values)
     })
 
-    const scored = alternatives.map((alternative, index) => {
-      const rowNorm = normalized[index] ?? []
-      const positiveDistance = Math.sqrt(
-        rowNorm.reduce((sum, value, column) => sum + (value - (idealPositive[column] ?? 0)) ** 2, 0)
-      )
-      const negativeDistance = Math.sqrt(
-        rowNorm.reduce((sum, value, column) => sum + (value - (idealNegative[column] ?? 0)) ** 2, 0)
-      )
-      const score =
-        positiveDistance + negativeDistance === 0 ? 0 : negativeDistance / (positiveDistance + negativeDistance)
-      return {
-        ...alternative,
-        score,
-        positiveDistance,
-        negativeDistance,
-        rank: 0
-      }
-    }).sort((a, b) => b.score - a.score)
+    const scored = alternatives
+      .map((alternative, index) => {
+        const rowRaw = matrix[index] ?? []
+        const rowNorm = normalized[index] ?? []
+        const positiveDistance = Math.sqrt(
+          rowNorm.reduce((sum, value, column) => sum + (value - (idealPositive[column] ?? 0)) ** 2, 0)
+        )
+        const negativeDistance = Math.sqrt(
+          rowNorm.reduce((sum, value, column) => sum + (value - (idealNegative[column] ?? 0)) ** 2, 0)
+        )
+        const score =
+          positiveDistance + negativeDistance === 0 ? 0 : negativeDistance / (positiveDistance + negativeDistance)
+
+        const vetoReasons: string[] = []
+        criteria.forEach((criterion, colIdx) => {
+          if (criterion.vetoThreshold === undefined || criterion.vetoThreshold === null) return
+          const threshold = Number(criterion.vetoThreshold)
+          const actual = rowRaw[colIdx] ?? 0
+          if (criterion.impact === 'benefit' && actual < threshold) {
+            vetoReasons.push(`${criterion.name} (${actual} < min ${threshold})`)
+          } else if (criterion.impact === 'cost' && actual > threshold) {
+            vetoReasons.push(`${criterion.name} (${actual} > maks ${threshold})`)
+          }
+        })
+
+        const isVetoed = vetoReasons.length > 0
+        return {
+          ...alternative,
+          score,
+          positiveDistance,
+          negativeDistance,
+          isVetoed,
+          vetoReasons,
+          rank: 0
+        }
+      })
+      .sort((a, b) => {
+        if (a.isVetoed !== b.isVetoed) {
+          return a.isVetoed ? 1 : -1
+        }
+        return b.score - a.score
+      })
 
     const rankedAlternatives: RankedAlternative[] = scored.map((item, index) => ({
       ...item,
       rank: index + 1
     }))
 
-    const bestAlternative = rankedAlternatives[0] ?? null
+    const bestAlternative = rankedAlternatives.find((item) => !item.isVetoed) ?? null
+    const hasAnyVetoRule = criteria.some((c) => c.vetoThreshold !== undefined && c.vetoThreshold !== null)
 
     const lines = [
-      'RINGKASAN ANALISIS TOPSIS',
-      '=========================',
-      bestAlternative ? `Alternatif terbaik: ${bestAlternative.name}` : '',
+      'RINGKASAN ANALISIS HYBRID VETO-TOPSIS',
+      '=====================================',
+      bestAlternative
+        ? `Alternatif terbaik: ${bestAlternative.name}`
+        : 'Alternatif terbaik: TIDAK ADA (seluruh alternatif tereliminasi oleh ambang batas Veto)',
       bestAlternative ? `Skor preferensi: ${bestAlternative.score.toFixed(6)}` : '',
       `Jumlah alternatif: ${alternatives.length}`,
       `Jumlah kriteria: ${criteria.length}`,
       `Total bobot: ${totalWeight.toFixed(3)} (dinormalisasi otomatis)`,
+      hasAnyVetoRule ? 'Mode Veto Non-Kompensatoris: AKTIF' : '',
       '',
       'PERINGKAT',
-      ...rankedAlternatives.map((item) => `${item.rank}. ${item.name} — skor ${item.score.toFixed(6)}`),
+      ...rankedAlternatives.map((item) => {
+        const vetoNote = item.isVetoed ? ` [VETO / TIDAK LAYAK: ${(item.vetoReasons ?? []).join(', ')}]` : ''
+        return `${item.rank}. ${item.name} — skor ${item.score.toFixed(6)}${vetoNote}`
+      }),
       '',
-      'Metode: normalisasi vektor, pembobotan, solusi ideal positif/negatif, jarak Euclidean, lalu skor kedekatan relatif.',
+      'Metode: Non-Compensatory Veto Gate, normalisasi vektor, pembobotan, solusi ideal positif/negatif, jarak Euclidean, lalu skor kedekatan relatif.'
     ].filter(Boolean)
 
     return {

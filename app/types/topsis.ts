@@ -5,6 +5,12 @@ export interface Criterion {
   name: string
   weight: number
   impact: CriterionImpact
+  /**
+   * Opsional Non-Compensatory Hard Veto Threshold:
+   * - Untuk 'benefit': nilai alternatif < vetoThreshold otomatis terveto (tidak layak).
+   * - Untuk 'cost': nilai alternatif > vetoThreshold otomatis terveto (melampaui batas).
+   */
+  vetoThreshold?: number | null
 }
 
 export interface Alternative {
@@ -18,6 +24,8 @@ export interface RankedAlternative extends Alternative {
   rank: number
   positiveDistance: number
   negativeDistance: number
+  isVetoed?: boolean
+  vetoReasons?: string[]
 }
 
 export type TopsisState =
