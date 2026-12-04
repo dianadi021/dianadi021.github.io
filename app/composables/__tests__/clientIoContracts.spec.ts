@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { computeDeterministicRsvpId, generateRsvpKey } from '~/utils/wedding'
 
@@ -141,6 +143,38 @@ describe('Client I/O Contracts Verification (test-client-io)', () => {
       expect(invalidField['aria-invalid']).toBe(true)
       expect(invalidField['aria-describedby']).toBe('field-error')
       expect(invalidField.role).toBe('alert')
+    })
+  })
+
+  describe('Kontrak 6: Regression Gate Auto-Import Komponen Nuxt (<template>)', () => {
+    const collectVueFiles = (dir: string): string[] => {
+      const entries = readdirSync(dir, { withFileTypes: true })
+      const files: string[] = []
+      for (const entry of entries) {
+        const fullPath = join(dir, entry.name)
+        if (entry.isDirectory()) {
+          files.push(...collectVueFiles(fullPath))
+        } else if (entry.name.endsWith('.vue')) {
+          files.push(fullPath)
+        }
+      }
+      return files
+    }
+
+    it('menolak pemakaian tag komponen app/components/ui/ tanpa prefix Ui di seluruh <template>', () => {
+      const appDir = resolve(process.cwd(), 'app')
+      const vueFiles = collectVueFiles(appDir)
+      const forbiddenUnprefixedUiTags = /<(BaseButton|BaseInput|BaseNumericInput|CommandPalette)\b/
+
+      for (const filePath of vueFiles) {
+        const source = readFileSync(filePath, 'utf-8')
+        const templateMatch = source.match(/<template>([\s\S]*)<\/template>/)
+        const templateContent = templateMatch?.[1] ?? ''
+        expect(
+          forbiddenUnprefixedUiTags.test(templateContent),
+          `Unresolved unprefixed UI tag found in ${filePath}`
+        ).toBe(false)
+      }
     })
   })
 })
