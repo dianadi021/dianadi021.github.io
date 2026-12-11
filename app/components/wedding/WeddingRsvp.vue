@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RsvpAttendanceStatus, RsvpEntryRecord } from '~/types/wedding'
-import { computeDeterministicRsvpId, generateRsvpKey, rsvpSchema } from '~/utils/wedding'
+import { computeDeterministicRsvpId, generateRsvpKey, isDuplicateRsvp, rsvpSchema } from '~/utils/wedding'
 
 const props = defineProps<{
   initialGuestName: string
@@ -61,9 +61,7 @@ const handleSubmit = () => {
 
   // Idempotency & Deduplication Guard (Wedding Invariant 4)
   const payloadKey = generateRsvpKey(formData.guestName, formData.message)
-  const isDuplicate = guestbookEntries.value.some(
-    entry => generateRsvpKey(entry.guestName, entry.message) === payloadKey
-  )
+  const isDuplicate = isDuplicateRsvp(guestbookEntries.value, formData.guestName, formData.message)
 
   if (isDuplicate) {
     if ($swal) {

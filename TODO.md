@@ -67,3 +67,11 @@ Daftar tugas terstruktur untuk platform portofolio dan showcase arsitektur [dian
 - [x] Transformasi palet warna seluruh subkomponen wedding dari developer palette (`#023047`, `#219EBC`, `#FB8500`) ke *Warm Botanical & Champagne Gold* (`#FAF7F2`, `#1C3026`, `#D4AF37`, `#C5A880`, `#E8D5CE`).
 - [x] Peningkatan kedalaman visual portofolio di [HomeMetrics.vue](file:///home/wannacry021/Public/Project/Skuad/dianadi021.github.io/app/components/home/HomeMetrics.vue) dan integrasi kartu showcase wedding di [HomeProjects.vue](file:///home/wannacry021/Public/Project/Skuad/dianadi021.github.io/app/components/home/HomeProjects.vue).
 - [x] Kristalisasi token desain *Wedding Champagne Botanical* pada [CONTEXT.md](file:///home/wannacry021/Public/Project/Skuad/dianadi021.github.io/CONTEXT.md).
+
+---
+
+## Audit Arsitektur 2026-12-11 (backlog refactor & fitur)
+- [x] **Test:** logika dedup RSVP diekstrak ke `isDuplicateRsvp` (`app/utils/wedding.ts`) + `weddingRsvp.spec.ts` (3 test).
+- [x] **Test halaman portofolio:** `topsisPageDefaults.spec.ts` (3 test): dataset bawaan halaman, veto, sel kosong → `INVALID_PARAMETERS`.
+- [x] **Pola:** pertahankan struktur komponen per fitur. Tidak perlu remake (tanpa perubahan).
+- [ ] **Fitur (perlu klarifikasi):** tentukan audiens sebelum menambah fitur baru.
