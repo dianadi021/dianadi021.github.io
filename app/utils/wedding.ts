@@ -3,7 +3,8 @@ import type {
   CountdownCalculatorFn,
   CountdownTimeRemaining,
   GuestContext,
-  GuestParameterParserFn
+  GuestParameterParserFn,
+  RsvpEntryRecord
 } from '~/types/wedding'
 
 export const DEFAULT_GUEST_NAME = 'Tamu Undangan'
@@ -88,4 +89,16 @@ export const computeDeterministicRsvpId = (payloadKey: string): string => {
     hash |= 0
   }
   return `rsvp-${Math.abs(hash)}`
+}
+
+/**
+ * Cek duplikasi entri buku tamu berdasarkan kunci idempotensi (Wedding Invariant 4).
+ */
+export const isDuplicateRsvp = (
+  entries: readonly Pick<RsvpEntryRecord, 'guestName' | 'message'>[],
+  guestName: string,
+  message: string
+): boolean => {
+  const payloadKey = generateRsvpKey(guestName, message)
+  return entries.some(entry => generateRsvpKey(entry.guestName, entry.message) === payloadKey)
 }
